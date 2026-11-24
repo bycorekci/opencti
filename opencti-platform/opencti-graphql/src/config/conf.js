@@ -657,6 +657,10 @@ export const SESSION_PRESENCE_FEATURE_FLAG = 'SESSION_PRESENCE';
 // (use isFeatureEnabled(XTM_COUNTERPARTS_FEATURE_FLAG) to check activation)
 export const XTM_COUNTERPARTS_FEATURE_FLAG = 'XTM_COUNTERPARTS';
 
+// Saved columns of the entity lists (DataTable), per user and as shareable views (use
+// isFeatureEnabled(DATATABLE_VIEWS_FEATURE_FLAG) to check activation)
+export const DATATABLE_VIEWS_FEATURE_FLAG = 'DATATABLE_VIEWS';
+
 export const REDIS_PREFIX = nconf.get('redis:namespace') ? `${nconf.get('redis:namespace')}:` : '';
 export const TOPIC_PREFIX = `${REDIS_PREFIX}_OPENCTI_DATA_`;
 export const TOPIC_CONTEXT_PREFIX = `${REDIS_PREFIX}_OPENCTI_CONTEXT_`;
