@@ -1,7 +1,7 @@
 import React from 'react';
 import { graphql } from 'react-relay';
 import { ToolsLines_data$data } from '@components/arsenal/__generated__/ToolsLines_data.graphql';
-import { ToolsLinesPaginationQuery, ToolsLinesPaginationQuery$variables } from '@components/arsenal/__generated__/ToolsLinesPaginationQuery.graphql';
+import { ToolsLinesPaginationQuery, ToolsLinesPaginationQuery$variables, ToolsOrdering } from '@components/arsenal/__generated__/ToolsLinesPaginationQuery.graphql';
 import ToolCreation from './tools/ToolCreation';
 import Security from '../../../utils/Security';
 import { KNOWLEDGE_KNPARTICIPATE, KNOWLEDGE_KNUPDATE } from '../../../utils/hooks/useGranted';
@@ -13,8 +13,15 @@ import Breadcrumbs from '../../../components/Breadcrumbs';
 import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'tools';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const TOOLS_FETCHED_COLUMNS = ['confidence'];
+
+// Attributes the list can be sorted on (ToolsOrdering).
+const TOOLS_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'modified', 'name', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly ToolsOrdering[];
 
 const toolLineFragment = graphql`
   fragment ToolsLine_node on Tool {
@@ -131,12 +138,13 @@ const Tools = () => {
     queryPaginationOptions,
   );
 
-  const dataColumns = {
+  const defaultDataColumns = {
     name: { percentWidth: 35 },
     objectLabel: { percentWidth: 25 },
     created: { percentWidth: 20 },
     modified: { percentWidth: 20 },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Tool', defaultDataColumns, TOOLS_SORTABLE_COLUMNS, TOOLS_FETCHED_COLUMNS);
 
   const preloadedPaginationOptions = {
     linesQuery: toolsLinesQuery,
@@ -152,6 +160,8 @@ const Tools = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Tools')}
           resolvePath={(data: ToolsLines_data$data) => data.tools?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { graphql } from 'react-relay';
 import { ChannelsLines_data$data } from '@components/arsenal/__generated__/ChannelsLines_data.graphql';
-import { ChannelsLinesPaginationQuery, ChannelsLinesPaginationQuery$variables } from '@components/arsenal/__generated__/ChannelsLinesPaginationQuery.graphql';
+import { ChannelsLinesPaginationQuery, ChannelsLinesPaginationQuery$variables, ChannelsOrdering } from '@components/arsenal/__generated__/ChannelsLinesPaginationQuery.graphql';
 import ChannelCreation from './channels/ChannelCreation';
 import Security from '../../../utils/Security';
 import { KNOWLEDGE_KNPARTICIPATE, KNOWLEDGE_KNUPDATE } from '../../../utils/hooks/useGranted';
@@ -13,8 +13,15 @@ import { useFormatter } from '../../../components/i18n';
 import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'channels';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const CHANNELS_FETCHED_COLUMNS = ['confidence'];
+
+// Attributes the list can be sorted on (ChannelsOrdering).
+const CHANNELS_SORTABLE_COLUMNS = ['channel_types', 'confidence', 'created', 'created_at', 'modified', 'name', 'objectLabel', 'objectMarking', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly ChannelsOrdering[];
 
 const channelLineFragment = graphql`
   fragment ChannelsLine_node on Channel {
@@ -130,7 +137,7 @@ const Channels = () => {
     filters: contextFilters,
   } as unknown as ChannelsLinesPaginationQuery$variables;
 
-  const dataColumns = {
+  const defaultDataColumns = {
     name: {
       percentWidth: 30,
     },
@@ -141,6 +148,7 @@ const Channels = () => {
     created: {},
     modified: {},
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Channel', defaultDataColumns, CHANNELS_SORTABLE_COLUMNS, CHANNELS_FETCHED_COLUMNS);
   const queryRef = useQueryLoading<ChannelsLinesPaginationQuery>(
     channelsLinesQuery,
     queryPaginationOptions,
@@ -160,6 +168,8 @@ const Channels = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Channels')}
           resolvePath={(data: ChannelsLines_data$data) => data.channels?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}

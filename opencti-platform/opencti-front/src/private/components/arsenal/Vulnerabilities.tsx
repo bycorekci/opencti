@@ -1,6 +1,10 @@
 import React from 'react';
 import { graphql } from 'react-relay';
-import { VulnerabilitiesLinesPaginationQuery, VulnerabilitiesLinesPaginationQuery$variables } from '@components/arsenal/__generated__/VulnerabilitiesLinesPaginationQuery.graphql';
+import {
+  VulnerabilitiesLinesPaginationQuery,
+  VulnerabilitiesLinesPaginationQuery$variables,
+  VulnerabilitiesOrdering,
+} from '@components/arsenal/__generated__/VulnerabilitiesLinesPaginationQuery.graphql';
 import { VulnerabilitiesLines_data$data } from '@components/arsenal/__generated__/VulnerabilitiesLines_data.graphql';
 import VulnerabilityCreation from './vulnerabilities/VulnerabilityCreation';
 import Security from '../../../utils/Security';
@@ -18,8 +22,15 @@ import { Box, Stack } from '@mui/material';
 import { defaultRender } from '../../../components/dataGrid/dataTableUtils';
 import OpenAevRowMark from '../common/xtm/counterpart/openaev/OpenAevRowMark';
 import OpenCrqRowMark from '../common/xtm/counterpart/opencrq/OpenCrqRowMark';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'vulnerabilities';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const VULNERABILITIES_FETCHED_COLUMNS = ['confidence'];
+
+// Attributes the list can be sorted on (VulnerabilitiesOrdering).
+const VULNERABILITIES_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'creator', 'modified', 'name', 'updated_at', 'x_opencti_cvss_attack_vector', 'x_opencti_cvss_base_score', 'x_opencti_cvss_base_severity', 'x_opencti_workflow_id'] as const satisfies readonly VulnerabilitiesOrdering[];
 
 const vulnerabilityLineFragment = graphql`
   fragment VulnerabilitiesLine_node on Vulnerability {
@@ -146,7 +157,7 @@ const Vulnerabilities = () => {
     queryPaginationOptions,
   );
 
-  const dataColumns = {
+  const defaultDataColumns = {
     name: {
       percentWidth: 28,
       render: (data: { id: string; name: string; draftVersion?: unknown }) => (
@@ -163,6 +174,7 @@ const Vulnerabilities = () => {
     modified: {},
     creator: { isSortable: isRuntimeSort },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Vulnerability', defaultDataColumns, VULNERABILITIES_SORTABLE_COLUMNS, VULNERABILITIES_FETCHED_COLUMNS);
 
   const preloadedPaginationOptions = {
     linesQuery: vulnerabilitiesLinesQuery,
@@ -178,6 +190,8 @@ const Vulnerabilities = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Vulnerabilities')}
           resolvePath={(data: VulnerabilitiesLines_data$data) => (data?.vulnerabilities?.edges || []).map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}
