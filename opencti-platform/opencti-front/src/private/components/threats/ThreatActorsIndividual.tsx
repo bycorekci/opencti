@@ -17,6 +17,7 @@ import ThreatActorsIndividualCards, {
 import {
   ThreatActorsIndividualCardsPaginationQuery,
   ThreatActorsIndividualCardsPaginationQuery$variables,
+  ThreatActorsIndividualOrdering,
 } from './threat_actors_individual/__generated__/ThreatActorsIndividualCardsPaginationQuery.graphql';
 import ThreatActorIndividualCreation from './threat_actors_individual/ThreatActorIndividualCreation';
 import { emptyFilterGroup, useBuildEntityTypeBasedFilterContext } from '../../../utils/filters/filtersUtils';
@@ -31,11 +32,42 @@ import { Box, Stack } from '@mui/material';
 import { defaultRender } from '../../../components/dataGrid/dataTableUtils';
 import OpenAevRowMark from '../common/xtm/counterpart/openaev/OpenAevRowMark';
 import OpenCrqRowMark from '../common/xtm/counterpart/opencrq/OpenCrqRowMark';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY_THREAT_ACTORS_INDIVIDUAL = 'threatActorsIndividuals';
 
+const THREAT_ACTORS_INDIVIDUAL_LIST_COLUMNS = {
+  name: {
+    percentWidth: 15,
+    render: (data: { id: string; name: string; draftVersion?: unknown }) => (
+      <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+        <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
+        <OpenAevRowMark objectId={data.id} />
+        <OpenCrqRowMark objectId={data.id} />
+      </Stack>
+    ),
+  },
+  threat_actor_types: {
+    label: 'Type',
+    percentWidth: 13,
+  },
+  sophistication: {},
+  resource_level: {},
+  creator: {},
+  objectLabel: {},
+  modified: {},
+  objectMarking: { percentWidth: 10 },
+};
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const THREAT_ACTORS_INDIVIDUAL_FETCHED_COLUMNS = ['aliases', 'created', 'description'];
+
+// Attributes the list can be sorted on (ThreatActorsIndividualOrdering).
+const THREAT_ACTORS_INDIVIDUAL_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'modified', 'name', 'objectMarking', 'resource_level', 'sophistication', 'threat_actor_types', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly ThreatActorsIndividualOrdering[];
+
 const ThreatActorsIndividual = () => {
   const { t_i18n } = useFormatter();
+  const listColumns = useEntityListColumns('Threat-Actor-Individual', THREAT_ACTORS_INDIVIDUAL_LIST_COLUMNS, THREAT_ACTORS_INDIVIDUAL_SORTABLE_COLUMNS, THREAT_ACTORS_INDIVIDUAL_FETCHED_COLUMNS);
   const initialValues = {
     filters: emptyFilterGroup,
     searchTerm: '',
@@ -139,29 +171,6 @@ const ThreatActorsIndividual = () => {
   };
 
   const renderList = () => {
-    const dataColumns = {
-      name: {
-        percentWidth: 15,
-        render: (data: { id: string; name: string; draftVersion?: unknown }) => (
-          <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
-            <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
-            <OpenAevRowMark objectId={data.id} />
-            <OpenCrqRowMark objectId={data.id} />
-          </Stack>
-        ),
-      },
-      threat_actor_types: {
-        label: 'Type',
-        percentWidth: 13,
-      },
-      sophistication: {},
-      resource_level: {},
-      creator: {},
-      objectLabel: {},
-      modified: {},
-      objectMarking: { percentWidth: 10 },
-    };
-
     const preloadedPaginationProps = {
       linesQuery: threatActorsIndividualCardsPaginationQuery,
       linesFragment: ThreatActorsIndividualCardsFragment,
@@ -174,7 +183,9 @@ const ThreatActorsIndividual = () => {
       <>
         {queryRef && (
           <DataTable
-            dataColumns={dataColumns}
+            dataColumns={listColumns.dataColumns}
+            availableColumns={listColumns.availableColumns}
+            columnsScopeLabel={t_i18n('Threat actors (individual)')}
             resolvePath={(data: ThreatActorsIndividualCards_data$data) => data.threatActorsIndividuals?.edges?.map((n) => n?.node)}
             storageKey={LOCAL_STORAGE_KEY_THREAT_ACTORS_INDIVIDUAL}
             initialValues={initialValues}

@@ -7,7 +7,7 @@ import { ViewListOutlined, ViewModuleOutlined } from '@mui/icons-material';
 import { CampaignsCards_data$data } from '@components/threats/campaigns/__generated__/CampaignsCards_data.graphql';
 import { CampaignCardFragment } from '@components/threats/campaigns/CampaignCard';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
-import { CampaignsCardsPaginationQuery, CampaignsCardsPaginationQuery$variables } from './campaigns/__generated__/CampaignsCardsPaginationQuery.graphql';
+import { CampaignsCardsPaginationQuery, CampaignsCardsPaginationQuery$variables, CampaignsOrdering } from './campaigns/__generated__/CampaignsCardsPaginationQuery.graphql';
 import ListCards from '../../../components/list_cards/ListCards';
 import CampaignsCards, { campaignsCardsFragment, campaignsCardsQuery } from './campaigns/CampaignsCards';
 import CampaignCreation from './campaigns/CampaignCreation';
@@ -25,11 +25,42 @@ import { Box, Stack } from '@mui/material';
 import { defaultRender } from '../../../components/dataGrid/dataTableUtils';
 import OpenAevRowMark from '../common/xtm/counterpart/openaev/OpenAevRowMark';
 import OpenCrqRowMark from '../common/xtm/counterpart/opencrq/OpenCrqRowMark';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'campaigns';
 
+const CAMPAIGNS_LIST_COLUMNS = {
+  name: {
+    percentWidth: 15,
+    render: (data: { id: string; name: string; draftVersion?: unknown }) => (
+      <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+        <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
+        <OpenAevRowMark objectId={data.id} />
+        <OpenCrqRowMark objectId={data.id} />
+      </Stack>
+    ),
+  },
+  creator: { percentWidth: 13 },
+  created: { percentWidth: 10 },
+  modified: {}, // 15
+  createdBy: {}, // 12
+  objectLabel: {}, // 15
+  x_opencti_workflow_id: {
+    label: 'Processing status',
+    percentWidth: 10,
+  },
+  objectMarking: { percentWidth: 10 },
+};
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const CAMPAIGNS_FETCHED_COLUMNS = ['aliases', 'description'];
+
+// Attributes the list can be sorted on (CampaignsOrdering).
+const CAMPAIGNS_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'first_seen', 'last_seen', 'modified', 'name', 'objectMarking', 'role_played', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly CampaignsOrdering[];
+
 const Campaigns = () => {
   const { t_i18n } = useFormatter();
+  const listColumns = useEntityListColumns('Campaign', CAMPAIGNS_LIST_COLUMNS, CAMPAIGNS_SORTABLE_COLUMNS, CAMPAIGNS_FETCHED_COLUMNS);
   const initialValues = {
     filters: emptyFilterGroup,
     searchTerm: '',
@@ -137,29 +168,6 @@ const Campaigns = () => {
   };
 
   const renderList = () => {
-    const dataColumns = {
-      name: {
-        percentWidth: 15,
-        render: (data: { id: string; name: string; draftVersion?: unknown }) => (
-          <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
-            <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
-            <OpenAevRowMark objectId={data.id} />
-            <OpenCrqRowMark objectId={data.id} />
-          </Stack>
-        ),
-      },
-      creator: { percentWidth: 13 },
-      created: { percentWidth: 10 },
-      modified: {}, // 15
-      createdBy: {}, // 12
-      objectLabel: {}, // 15
-      x_opencti_workflow_id: {
-        label: 'Processing status',
-        percentWidth: 10,
-      },
-      objectMarking: { percentWidth: 10 },
-    };
-
     const preloadedPaginationProps = {
       linesQuery: campaignsCardsQuery,
       linesFragment: campaignsCardsFragment,
@@ -172,7 +180,9 @@ const Campaigns = () => {
       <>
         {queryRef && (
           <DataTable
-            dataColumns={dataColumns}
+            dataColumns={listColumns.dataColumns}
+            availableColumns={listColumns.availableColumns}
+            columnsScopeLabel={t_i18n('Campaigns')}
             resolvePath={(data: CampaignsCards_data$data) => data.campaigns?.edges?.map((n) => n?.node)}
             storageKey={LOCAL_STORAGE_KEY}
             initialValues={initialValues}

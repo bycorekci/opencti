@@ -4,6 +4,7 @@ import { GenericAttackCardDummy } from '@components/common/cards/GenericAttackCa
 import {
   ThreatActorsGroupCardsPaginationQuery,
   ThreatActorsGroupCardsPaginationQuery$variables,
+  ThreatActorsOrdering,
 } from '@components/threats/threat_actors_group/__generated__/ThreatActorsGroupCardsPaginationQuery.graphql';
 import { ThreatActorGroupCardFragment } from '@components/threats/threat_actors_group/ThreatActorGroupCard';
 import { ThreatActorsGroupCards_data$data } from '@components/threats/threat_actors_group/__generated__/ThreatActorsGroupCards_data.graphql';
@@ -28,11 +29,42 @@ import { Box, Stack } from '@mui/material';
 import { defaultRender } from '../../../components/dataGrid/dataTableUtils';
 import OpenAevRowMark from '../common/xtm/counterpart/openaev/OpenAevRowMark';
 import OpenCrqRowMark from '../common/xtm/counterpart/opencrq/OpenCrqRowMark';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'threatActorsGroups';
 
+const THREAT_ACTORS_GROUP_LIST_COLUMNS = {
+  name: {
+    percentWidth: 15,
+    render: (data: { id: string; name: string; draftVersion?: unknown }) => (
+      <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+        <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
+        <OpenAevRowMark objectId={data.id} />
+        <OpenCrqRowMark objectId={data.id} />
+      </Stack>
+    ),
+  },
+  threat_actor_types: {
+    label: 'Type',
+    percentWidth: 13,
+  },
+  sophistication: {},
+  resource_level: {},
+  creator: {},
+  objectLabel: {},
+  modified: {},
+  objectMarking: { percentWidth: 10 },
+};
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const THREAT_ACTORS_GROUP_FETCHED_COLUMNS = ['aliases', 'created', 'description'];
+
+// Attributes the list can be sorted on (ThreatActorsOrdering).
+const THREAT_ACTORS_GROUP_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'modified', 'name', 'objectMarking', 'resource_level', 'sophistication', 'threat_actor_types', 'updated_at', 'x_opencti_score', 'x_opencti_workflow_id'] as const satisfies readonly ThreatActorsOrdering[];
+
 const ThreatActorsGroup = () => {
   const { t_i18n } = useFormatter();
+  const listColumns = useEntityListColumns('Threat-Actor-Group', THREAT_ACTORS_GROUP_LIST_COLUMNS, THREAT_ACTORS_GROUP_SORTABLE_COLUMNS, THREAT_ACTORS_GROUP_FETCHED_COLUMNS);
   const initialValues = {
     filters: emptyFilterGroup,
     searchTerm: '',
@@ -136,29 +168,6 @@ const ThreatActorsGroup = () => {
   };
 
   const renderList = () => {
-    const dataColumns = {
-      name: {
-        percentWidth: 15,
-        render: (data: { id: string; name: string; draftVersion?: unknown }) => (
-          <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
-            <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
-            <OpenAevRowMark objectId={data.id} />
-            <OpenCrqRowMark objectId={data.id} />
-          </Stack>
-        ),
-      },
-      threat_actor_types: {
-        label: 'Type',
-        percentWidth: 13,
-      },
-      sophistication: {},
-      resource_level: {},
-      creator: {},
-      objectLabel: {},
-      modified: {},
-      objectMarking: { percentWidth: 10 },
-    };
-
     const preloadedPaginationProps = {
       linesQuery: threatActorsGroupCardsQuery,
       linesFragment: ThreatActorsGroupCardsFragment,
@@ -171,7 +180,9 @@ const ThreatActorsGroup = () => {
       <>
         {queryRef && (
           <DataTable
-            dataColumns={dataColumns}
+            dataColumns={listColumns.dataColumns}
+            availableColumns={listColumns.availableColumns}
+            columnsScopeLabel={t_i18n('Threat actors (group)')}
             resolvePath={(data: ThreatActorsGroupCards_data$data) => data.threatActorsGroup?.edges?.map((n) => n?.node)}
             storageKey={LOCAL_STORAGE_KEY}
             initialValues={initialValues}

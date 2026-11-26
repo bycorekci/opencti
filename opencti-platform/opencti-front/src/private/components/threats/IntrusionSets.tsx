@@ -7,7 +7,11 @@ import { ViewListOutlined, ViewModuleOutlined } from '@mui/icons-material';
 import { IntrusionSetCardFragment } from '@components/threats/intrusion_sets/IntrusionSetCard';
 import { IntrusionSetsCards_data$data } from '@components/threats/intrusion_sets/__generated__/IntrusionSetsCards_data.graphql';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
-import { IntrusionSetsCardsPaginationQuery, IntrusionSetsCardsPaginationQuery$variables } from './intrusion_sets/__generated__/IntrusionSetsCardsPaginationQuery.graphql';
+import {
+  IntrusionSetsCardsPaginationQuery,
+  IntrusionSetsCardsPaginationQuery$variables,
+  IntrusionSetsOrdering,
+} from './intrusion_sets/__generated__/IntrusionSetsCardsPaginationQuery.graphql';
 import ListCards from '../../../components/list_cards/ListCards';
 import IntrusionSetsCards, { intrusionSetsCardsFragment, intrusionSetsCardsQuery } from './intrusion_sets/IntrusionSetsCards';
 import IntrusionSetCreation from './intrusion_sets/IntrusionSetCreation';
@@ -25,11 +29,39 @@ import { Box, Stack } from '@mui/material';
 import { defaultRender } from '../../../components/dataGrid/dataTableUtils';
 import OpenAevRowMark from '../common/xtm/counterpart/openaev/OpenAevRowMark';
 import OpenCrqRowMark from '../common/xtm/counterpart/opencrq/OpenCrqRowMark';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'intrusionSets';
 
+const INTRUSION_SETS_LIST_COLUMNS = {
+  name: {
+    percentWidth: 15,
+    render: (data: { id: string; name: string; draftVersion?: unknown }) => (
+      <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+        <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
+        <OpenAevRowMark objectId={data.id} />
+        <OpenCrqRowMark objectId={data.id} />
+      </Stack>
+    ),
+  },
+  resource_level: {},
+  primary_motivation: {},
+  secondary_motivations: {},
+  creator: { percentWidth: 15 },
+  objectLabel: {},
+  modified: {},
+  objectMarking: { percentWidth: 10 },
+};
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const INTRUSION_SETS_FETCHED_COLUMNS = ['aliases', 'created', 'description'];
+
+// Attributes the list can be sorted on (IntrusionSetsOrdering).
+const INTRUSION_SETS_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'modified', 'name', 'objectMarking', 'primary_motivation', 'resource_level', 'updated_at', 'x_opencti_score', 'x_opencti_workflow_id'] as const satisfies readonly IntrusionSetsOrdering[];
+
 const IntrusionSets = () => {
   const { t_i18n } = useFormatter();
+  const listColumns = useEntityListColumns('Intrusion-Set', INTRUSION_SETS_LIST_COLUMNS, INTRUSION_SETS_SORTABLE_COLUMNS, INTRUSION_SETS_FETCHED_COLUMNS);
   const initialValues = {
     searchTerm: '',
     sortBy: 'name',
@@ -134,26 +166,6 @@ const IntrusionSets = () => {
   };
 
   const renderList = () => {
-    const dataColumns = {
-      name: {
-        percentWidth: 15,
-        render: (data: { id: string; name: string; draftVersion?: unknown }) => (
-          <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
-            <Box sx={{ minWidth: 0 }}>{defaultRender(data.name, !!data.draftVersion)}</Box>
-            <OpenAevRowMark objectId={data.id} />
-            <OpenCrqRowMark objectId={data.id} />
-          </Stack>
-        ),
-      },
-      resource_level: {},
-      primary_motivation: {},
-      secondary_motivations: {},
-      creator: { percentWidth: 15 },
-      objectLabel: {},
-      modified: {},
-      objectMarking: { percentWidth: 10 },
-    };
-
     const preloadedPaginationProps = {
       linesQuery: intrusionSetsCardsQuery,
       linesFragment: intrusionSetsCardsFragment,
@@ -166,7 +178,9 @@ const IntrusionSets = () => {
       <>
         {queryRef && (
           <DataTable
-            dataColumns={dataColumns}
+            dataColumns={listColumns.dataColumns}
+            availableColumns={listColumns.availableColumns}
+            columnsScopeLabel={t_i18n('Intrusion sets')}
             resolvePath={(data: IntrusionSetsCards_data$data) => data.intrusionSets?.edges?.map((n) => n?.node)}
             storageKey={LOCAL_STORAGE_KEY}
             initialValues={initialValues}
