@@ -4,6 +4,7 @@ import { InfrastructuresLines_data$data } from '@components/observations/__gener
 import {
   InfrastructuresLinesPaginationQuery,
   InfrastructuresLinesPaginationQuery$variables,
+  InfrastructuresOrdering,
 } from '@components/observations/__generated__/InfrastructuresLinesPaginationQuery.graphql';
 import useAuth from '../../../utils/hooks/useAuth';
 import InfrastructureCreation from './infrastructures/InfrastructureCreation';
@@ -18,6 +19,7 @@ import Breadcrumbs from '../../../components/Breadcrumbs';
 import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 export const LOCAL_STORAGE_KEY_INFRASTRUCTURES = 'infrastructures';
 
@@ -115,6 +117,12 @@ const infrastructuresLinesFragment = graphql`
   }
 `;
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const INFRASTRUCTURES_FETCHED_COLUMNS = ['confidence', 'modified'];
+
+// Attributes the list can be sorted on (InfrastructuresOrdering).
+const INFRASTRUCTURES_SORTABLE_COLUMNS = ['confidence', 'created', 'createdBy', 'created_at', 'creator', 'first_seen', 'infrastructure_types', 'last_seen', 'modified', 'name', 'objectMarking', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly InfrastructuresOrdering[];
+
 const Infrastructures = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -146,7 +154,7 @@ const Infrastructures = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns = {
+  const defaultDataColumns = {
     name: { percentWidth: 35 },
     infrastructure_types: {},
     createdBy: { isSortable: isRuntimeSort },
@@ -155,6 +163,7 @@ const Infrastructures = () => {
     created: { percentWidth: 10 },
     objectMarking: { isSortable: isRuntimeSort },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Infrastructure', defaultDataColumns, INFRASTRUCTURES_SORTABLE_COLUMNS, INFRASTRUCTURES_FETCHED_COLUMNS);
 
   const preloadedPaginationOptions = {
     linesQuery: infrastructuresLinesQuery,
@@ -171,6 +180,8 @@ const Infrastructures = () => {
         {queryRef && (
           <DataTable
             dataColumns={dataColumns}
+            availableColumns={availableColumns}
+            columnsScopeLabel={t_i18n('Infrastructures')}
             resolvePath={(data: InfrastructuresLines_data$data) => data.infrastructures?.edges?.map((n) => n?.node)}
             storageKey={LOCAL_STORAGE_KEY_INFRASTRUCTURES}
             initialValues={initialValues}

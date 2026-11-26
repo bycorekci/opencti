@@ -1,6 +1,6 @@
 import React, { FunctionComponent } from 'react';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
-import { IncidentsLinesQuery, IncidentsLinesQuery$variables } from './incidents/__generated__/IncidentsLinesQuery.graphql';
+import { IncidentsLinesQuery, IncidentsLinesQuery$variables, IncidentsOrdering } from './incidents/__generated__/IncidentsLinesQuery.graphql';
 import { IncidentsLines_data$data } from './incidents/__generated__/IncidentsLines_data.graphql';
 import { incidentLineFragment } from './incidents/IncidentLine';
 import { incidentsLinesFragment, incidentsLinesQuery } from './incidents/IncidentsLines';
@@ -17,8 +17,15 @@ import DataTable from '../../../components/dataGrid/DataTable';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import Security from '../../../utils/Security';
 import { KNOWLEDGE_KNUPDATE, KNOWLEDGE_KNASKIMPORT, KNOWLEDGE_KNFORMINTAKE } from '../../../utils/hooks/useGranted';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 export const LOCAL_STORAGE_KEY = 'incidents';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const INCIDENTS_FETCHED_COLUMNS = ['confidence', 'modified'];
+
+// Attributes the list can be sorted on (IncidentsOrdering).
+const INCIDENTS_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'creator', 'first_seen', 'incident_type', 'last_seen', 'modified', 'name', 'objectAssignee', 'objectMarking', 'severity', 'source', 'updated_at', 'x_opencti_score', 'x_opencti_workflow_id'] as const satisfies readonly IncidentsOrdering[];
 
 const Incidents: FunctionComponent = () => {
   const { t_i18n } = useFormatter();
@@ -54,7 +61,7 @@ const Incidents: FunctionComponent = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: { percentWidth: 19 },
     x_opencti_score: { percentWidth: 8 },
     incident_type: { percentWidth: 8 },
@@ -66,6 +73,7 @@ const Incidents: FunctionComponent = () => {
     x_opencti_workflow_id: { percentWidth: 8 },
     objectMarking: { percentWidth: 8, isSortable: isRuntimeSort },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Incident', defaultDataColumns, INCIDENTS_SORTABLE_COLUMNS, INCIDENTS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: incidentsLinesQuery,
@@ -85,6 +93,8 @@ const Incidents: FunctionComponent = () => {
           preloadedPaginationProps={preloadedPaginationProps}
           resolvePath={(data: IncidentsLines_data$data) => data.incidents?.edges?.map((n) => n?.node)}
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Incidents')}
           lineFragment={incidentLineFragment}
           contextFilters={contextFilters}
           exportContext={{ entity_type: 'Incident' }}

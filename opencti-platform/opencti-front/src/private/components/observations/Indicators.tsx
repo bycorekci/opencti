@@ -1,6 +1,10 @@
 import React from 'react';
 import { graphql } from 'react-relay';
-import { IndicatorsLinesPaginationQuery, IndicatorsLinesPaginationQuery$variables } from '@components/observations/__generated__/IndicatorsLinesPaginationQuery.graphql';
+import {
+  IndicatorsLinesPaginationQuery,
+  IndicatorsLinesPaginationQuery$variables,
+  IndicatorsOrdering,
+} from '@components/observations/__generated__/IndicatorsLinesPaginationQuery.graphql';
 import { IndicatorsLines_data$data } from '@components/observations/__generated__/IndicatorsLines_data.graphql';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
 import IndicatorCreation from './indicators/IndicatorCreation';
@@ -17,8 +21,15 @@ import DataTable from '../../../components/dataGrid/DataTable';
 import { DataTableProps } from '../../../components/dataGrid/dataTableTypes';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import { defaultRender } from '../../../components/dataGrid/dataTableUtils';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'indicators-list';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const INDICATORS_FETCHED_COLUMNS = ['confidence', 'valid_from', 'valid_until', 'x_opencti_main_observable_type', 'x_opencti_reliability', 'x_opencti_score'];
+
+// Attributes the list can be sorted on (IndicatorsOrdering).
+const INDICATORS_SORTABLE_COLUMNS = ['confidence', 'created', 'createdBy', 'created_at', 'creator', 'indicator_types', 'modified', 'name', 'objectMarking', 'pattern', 'pattern_type', 'pattern_version', 'updated_at', 'valid_from', 'valid_until', 'x_opencti_detection', 'x_opencti_score', 'x_opencti_workflow_id'] as const satisfies readonly IndicatorsOrdering[];
 
 const indicatorLineFragment = graphql`
   fragment IndicatorsLine_node on Indicator {
@@ -158,7 +169,7 @@ const Indicators = () => {
     queryPaginationOptions,
   );
 
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     pattern_type: {
       percentWidth: 11,
     },
@@ -185,6 +196,7 @@ const Indicators = () => {
       isSortable: isRuntimeSort ?? false,
     },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Indicator', defaultDataColumns, INDICATORS_SORTABLE_COLUMNS, INDICATORS_FETCHED_COLUMNS);
 
   const preloadedPaginationOptions = {
     linesQuery: indicatorsLinesQuery,
@@ -200,6 +212,8 @@ const Indicators = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Indicators')}
           resolvePath={(data: IndicatorsLines_data$data) => data.indicators?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}

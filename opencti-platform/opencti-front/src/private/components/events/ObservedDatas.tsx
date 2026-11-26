@@ -1,6 +1,10 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
-import { ObservedDatasLinesPaginationQuery, ObservedDatasLinesPaginationQuery$variables } from '@components/events/__generated__/ObservedDatasLinesPaginationQuery.graphql';
+import {
+  ObservedDatasLinesPaginationQuery,
+  ObservedDatasLinesPaginationQuery$variables,
+  ObservedDatasOrdering,
+} from '@components/events/__generated__/ObservedDatasLinesPaginationQuery.graphql';
 import { ObservedDatasLines_data$data } from '@components/events/__generated__/ObservedDatasLines_data.graphql';
 import ObservedDataCreation from './observed_data/ObservedDataCreation';
 import Security from '../../../utils/Security';
@@ -14,8 +18,15 @@ import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useQueryLoading from '../../../utils/hooks/useQueryLoading';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'observedDatas';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const OBSERVED_DATAS_FETCHED_COLUMNS = ['confidence', 'created'];
+
+// Attributes the list can be sorted on (ObservedDatasOrdering).
+const OBSERVED_DATAS_SORTABLE_COLUMNS = ['confidence', 'created', 'createdBy', 'created_at', 'first_observed', 'last_observed', 'max_distinct_count', 'modified', 'number_observed', 'number_seen', 'objectMarking', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly ObservedDatasOrdering[];
 
 const observedDataFragment = graphql`
   fragment ObservedDatasLine_node on ObservedData {
@@ -160,7 +171,7 @@ const ObservedDatas: FunctionComponent = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable();
-  const dataColumns = {
+  const defaultDataColumns = {
     name: {
       percentWidth: 29,
       isSortable: false,
@@ -172,6 +183,7 @@ const ObservedDatas: FunctionComponent = () => {
     objectLabel: {},
     objectMarking: { isSortable: isRuntimeSort },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Observed-Data', defaultDataColumns, OBSERVED_DATAS_SORTABLE_COLUMNS, OBSERVED_DATAS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: observedDatasLinesQuery,
@@ -187,6 +199,8 @@ const ObservedDatas: FunctionComponent = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Observed datas')}
           resolvePath={(data: ObservedDatasLines_data$data) => data.observedDatas?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}
