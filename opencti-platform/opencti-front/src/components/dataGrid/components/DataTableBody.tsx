@@ -10,8 +10,7 @@ import { useDataTable } from '../dataTableHooks';
 import DataTableEmptyState from './DataTableEmptyState';
 import DataTableSearchEmptyState from './DataTableSearchEmptyState';
 import { removeEmptyFiltersFromList } from 'src/utils/filters/filtersUtils';
-import useDataTableExtraColumns from '../extraColumns/useDataTableExtraColumns';
-import DataTableExtraColumnsContext from '../extraColumns/DataTableExtraColumnsContext';
+import DataTableExtraColumns from '../extraColumns/DataTableExtraColumns';
 
 const DataTableBody = ({
   settingsMessagesBannerHeight = 0,
@@ -68,10 +67,9 @@ const DataTableBody = ({
     () => columns.filter((column) => column.visible && column.isFetchedOnDemand).map((column) => column.id),
     [columns],
   );
-  const extraColumnsRows = useDataTableExtraColumns(
-    extraColumnIds.length > 0 ? resolvedData.map((row: { id: string }) => row.id) : [],
-    extraColumnIds,
-    pageSize,
+  const extraRowIds = useMemo(
+    () => (extraColumnIds.length > 0 ? resolvedData.map((row: { id: string }) => row.id) : []),
+    [resolvedData, extraColumnIds],
   );
 
   useEffect(() => {
@@ -204,7 +202,7 @@ const DataTableBody = ({
     || removeEmptyFiltersFromList(filters?.filters ?? []).length > 0;
 
   return (
-    <DataTableExtraColumnsContext.Provider value={extraColumnsRows}>
+    <DataTableExtraColumns rowIds={extraRowIds} columnIds={extraColumnIds} chunkSize={pageSize}>
       <div style={{ width: rowWidth }}>
         {!hideHeaders && (
           <DataTableHeaders dataTableToolBarComponent={dataTableToolBarComponent} />
@@ -267,7 +265,7 @@ const DataTableBody = ({
           </>
         )}
       </div>
-    </DataTableExtraColumnsContext.Provider>
+    </DataTableExtraColumns>
   );
 };
 

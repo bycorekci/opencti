@@ -2,7 +2,7 @@ import { isCustomFieldAttribute } from '../../../utils/customFields';
 
 // The extra columns of a list are the attributes of its entities that its own query does not fetch.
 // They are loaded by the table, only when displayed, with a second query on the visible rows
-// (see useDataTableExtraColumns). That query is made on the domain objects, so these are the
+// (see DataTableExtraColumns). That query is made on the domain objects, so these are the
 // attributes they all share: a column that is not here cannot be loaded and must not be offered.
 
 /** Field of the rows each extra column reads, by column id. */

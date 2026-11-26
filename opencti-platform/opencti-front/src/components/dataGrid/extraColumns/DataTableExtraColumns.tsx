@@ -1,13 +1,13 @@
-import { graphql } from 'react-relay';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchQuery } from '../../../relay/environment';
+import React, { Component, ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { graphql, useLazyLoadQuery } from 'react-relay';
 import { chunkIds, getExtraColumnFields } from './extraColumnsConfig';
-import type { useDataTableExtraColumnsQuery, useDataTableExtraColumnsQuery$data } from './__generated__/useDataTableExtraColumnsQuery.graphql';
+import DataTableExtraColumnsContext from './DataTableExtraColumnsContext';
+import type { DataTableExtraColumnsQuery, DataTableExtraColumnsQuery$data } from './__generated__/DataTableExtraColumnsQuery.graphql';
 
 // The domain objects share these attributes, so one query loads them for the rows of any list of entities.
 // Each one is requested only when a displayed column needs it.
 const extraColumnsQuery = graphql`
-  query useDataTableExtraColumnsQuery(
+  query DataTableExtraColumnsQuery(
     $filters: FilterGroup
     $count: Int!
     $withCreated: Boolean!
@@ -90,7 +90,9 @@ export interface ExtraColumnsRow {
 
 export type ExtraColumnsRows = Record<string, ExtraColumnsRow>;
 
-const FIELD_FLAGS: Record<string, keyof useDataTableExtraColumnsQuery['variables']> = {
+type ExtraColumnsFlags = Omit<DataTableExtraColumnsQuery['variables'], 'filters' | 'count'>;
+
+const FIELD_FLAGS: Record<string, keyof ExtraColumnsFlags> = {
   created: 'withCreated',
   modified: 'withModified',
   created_at: 'withCreatedAt',
@@ -105,8 +107,8 @@ const FIELD_FLAGS: Record<string, keyof useDataTableExtraColumnsQuery['variables
   customFieldValues: 'withCustomFieldValues',
 };
 
-export const buildExtraColumnsVariables = (ids: readonly string[], fields: readonly string[]): useDataTableExtraColumnsQuery['variables'] => {
-  const flags = Object.fromEntries(Object.values(FIELD_FLAGS).map((flag) => [flag, false]));
+export const buildExtraColumnsVariables = (ids: readonly string[], fields: readonly string[]): DataTableExtraColumnsQuery['variables'] => {
+  const flags = Object.fromEntries(Object.values(FIELD_FLAGS).map((flag) => [flag, false])) as ExtraColumnsFlags;
   fields.forEach((field) => {
     const flag = FIELD_FLAGS[field];
     if (flag) flags[flag] = true;
@@ -115,7 +117,7 @@ export const buildExtraColumnsVariables = (ids: readonly string[], fields: reado
     filters: { mode: 'and', filters: [{ key: ['ids'], values: [...ids] }], filterGroups: [] },
     count: ids.length,
     ...flags,
-  } as useDataTableExtraColumnsQuery['variables'];
+  };
 };
 
 // A row asked for but not returned (deleted, not visible) is complete too: its cells show no value.
@@ -137,57 +139,76 @@ export const mergeExtraColumnsRows = (
   return next;
 };
 
-const isLoaded = (rows: ExtraColumnsRows, id: string, fields: readonly string[]) => fields.every((field) => rows[id]?.fields.has(field));
+type OnLoaded = (ids: readonly string[], fields: readonly string[], nodes: ReadonlyArray<Record<string, unknown> | null | undefined>) => void;
 
-/**
- * Loads the extra columns of the given rows. Nothing is requested while no extra column is displayed.
- * The rows are loaded by groups of `chunkSize`, once for the fields they miss, so that showing more rows
- * or another column only requests what is not known yet.
- */
-const useDataTableExtraColumns = (
-  rowIds: readonly string[],
-  columnIds: readonly string[],
-  chunkSize: number,
-): ExtraColumnsRows => {
-  const [rows, setRows] = useState<ExtraColumnsRows>({});
-  const rowsRef = useRef<ExtraColumnsRows>({});
-  const requested = useRef(new Set<string>());
-  const isMounted = useRef(true);
-  const fields = useMemo(() => getExtraColumnFields(columnIds), [columnIds.join('|')]);
-  const fieldsKey = fields.join(',');
-  const rowIdsKey = rowIds.join(',');
+interface ChunkProps {
+  ids: readonly string[];
+  fields: readonly string[];
+  onLoaded: OnLoaded;
+}
 
+// Reads the extra columns of a group of rows from the Relay store: the values follow the store, so an edit
+// of one of these attributes (e.g. from a drawer) that returns it updates the cells, without a new request.
+const ExtraColumnsChunk = ({ ids, fields, onLoaded }: ChunkProps) => {
+  const variables = useMemo(() => buildExtraColumnsVariables(ids, fields), [ids, fields]);
+  const data = useLazyLoadQuery<DataTableExtraColumnsQuery>(extraColumnsQuery, variables, { fetchPolicy: 'store-and-network' });
   useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (fields.length === 0) return;
-    chunkIds(rowIds, chunkSize).forEach((chunk) => {
-      // Only the rows, and the fields, that are not known yet.
-      const ids = chunk.filter((id) => !isLoaded(rowsRef.current, id, fields));
-      const missingFields = fields.filter((field) => ids.some((id) => !rowsRef.current[id]?.fields.has(field)));
-      const requestKey = `${missingFields.join(',')}|${ids.join(',')}`;
-      if (ids.length === 0 || requested.current.has(requestKey)) return;
-      requested.current.add(requestKey);
-      const store = (data: useDataTableExtraColumnsQuery$data | undefined) => {
-        if (!isMounted.current) return;
-        const nodes = data?.stixDomainObjects?.edges.map((edge) => edge?.node) ?? [];
-        rowsRef.current = mergeExtraColumnsRows(rowsRef.current, ids, missingFields, nodes);
-        setRows(rowsRef.current);
-      };
-      fetchQuery<useDataTableExtraColumnsQuery>(extraColumnsQuery, buildExtraColumnsVariables(ids, missingFields))
-        .toPromise()
-        .then(store)
-        // The cells of a failed request show no value instead of waiting forever.
-        .catch(() => store(undefined));
-    });
-  }, [rowIdsKey, fieldsKey, chunkSize]);
-
-  return rows;
+    const { edges } = (data as DataTableExtraColumnsQuery$data).stixDomainObjects ?? { edges: [] };
+    onLoaded(ids, fields, edges.map((edge) => edge?.node));
+  }, [data]);
+  return null;
 };
 
-export default useDataTableExtraColumns;
+// The cells of a failed request show no value instead of waiting forever, and the table stays usable.
+class ExtraColumnsChunkBoundary extends Component<{ onError: () => void; children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
+
+interface DataTableExtraColumnsProps {
+  rowIds: readonly string[];
+  columnIds: readonly string[];
+  chunkSize: number;
+  children: ReactNode;
+}
+
+/**
+ * Loads the extra columns of the given rows and gives them to the lines of its children.
+ * Nothing is requested while no extra column is displayed. The rows are loaded by groups of `chunkSize`,
+ * each group by one request that does not make the table wait.
+ */
+const DataTableExtraColumns = ({ rowIds, columnIds, chunkSize, children }: DataTableExtraColumnsProps) => {
+  const [rows, setRows] = useState<ExtraColumnsRows>({});
+  const fieldsKey = getExtraColumnFields(columnIds).join(',');
+  const fields = useMemo(() => (fieldsKey ? fieldsKey.split(',') : []), [fieldsKey]);
+  const chunks = useMemo(() => (fields.length > 0 ? chunkIds(rowIds, chunkSize) : []), [fields, rowIds.join(','), chunkSize]);
+  const onLoaded = useCallback<OnLoaded>((ids, loadedFields, nodes) => {
+    setRows((previous) => mergeExtraColumnsRows(previous, ids, loadedFields, nodes));
+  }, []);
+
+  return (
+    <DataTableExtraColumnsContext.Provider value={rows}>
+      {chunks.map((chunk) => (
+        <ExtraColumnsChunkBoundary key={`${fieldsKey}|${chunk.join(',')}`} onError={() => onLoaded(chunk, fields, [])}>
+          <Suspense fallback={null}>
+            <ExtraColumnsChunk ids={chunk} fields={fields} onLoaded={onLoaded} />
+          </Suspense>
+        </ExtraColumnsChunkBoundary>
+      ))}
+      {children}
+    </DataTableExtraColumnsContext.Provider>
+  );
+};
+
+export default DataTableExtraColumns;
