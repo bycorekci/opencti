@@ -5,6 +5,7 @@ import { CoursesOfActionLines_data$data } from '@components/techniques/__generat
 import {
   CoursesOfActionLinesPaginationQuery,
   CoursesOfActionLinesPaginationQuery$variables,
+  CoursesOfActionOrdering,
 } from '@components/techniques/__generated__/CoursesOfActionLinesPaginationQuery.graphql';
 import Security from '../../../utils/Security';
 import { KNOWLEDGE_KNUPDATE } from '../../../utils/hooks/useGranted';
@@ -16,8 +17,15 @@ import Breadcrumbs from '../../../components/Breadcrumbs';
 import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'coursesOfAction';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const COURSES_OF_ACTION_FETCHED_COLUMNS: string[] = [];
+
+// Attributes the list can be sorted on (CoursesOfActionOrdering).
+const COURSES_OF_ACTION_SORTABLE_COLUMNS = ['created', 'created_at', 'modified', 'name', 'objectMarking', 'updated_at', 'x_mitre_id', 'x_opencti_workflow_id'] as const satisfies readonly CoursesOfActionOrdering[];
 
 const CourseOfActionLineFragment = graphql`
   fragment CoursesOfActionLine_node on CourseOfAction {
@@ -130,12 +138,13 @@ const CoursesOfAction = () => {
     filters: contextFilters,
   } as unknown as CoursesOfActionLinesPaginationQuery$variables;
 
-  const dataColumns = {
+  const defaultDataColumns = {
     name: { percentWidth: 45 },
     objectLabel: { percentWidth: 25 },
     created: {},
     modified: {},
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Course-Of-Action', defaultDataColumns, COURSES_OF_ACTION_SORTABLE_COLUMNS, COURSES_OF_ACTION_FETCHED_COLUMNS);
 
   const queryRef = useQueryLoading<CoursesOfActionLinesPaginationQuery>(
     coursesOfActionLinesQuery,
@@ -156,6 +165,8 @@ const CoursesOfAction = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Courses of action')}
           preloadedPaginationProps={preloadedPaginationOptions}
           initialValues={initialValues}
           contextFilters={contextFilters}

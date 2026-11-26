@@ -21,12 +21,48 @@ import NarrativeCreation from './narratives/NarrativeCreation';
 import { narrativeLineFragment } from './narratives/NarrativeLine';
 import { narrativesLinesFragment, narrativesLinesQuery } from './narratives/NarrativesLines';
 import NarrativesWithSubnarrativesLines from './narratives/NarrativesWithSubnarrativesLines';
-import { NarrativesLinesPaginationQuery, NarrativesLinesPaginationQuery$variables } from './narratives/__generated__/NarrativesLinesPaginationQuery.graphql';
+import { NarrativesLinesPaginationQuery, NarrativesLinesPaginationQuery$variables, NarrativesOrdering } from './narratives/__generated__/NarrativesLinesPaginationQuery.graphql';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'narratives';
 
+const NARRATIVES_LIST_COLUMNS = {
+  name: {
+    label: 'Name',
+    percentWidth: 25,
+    isSortable: true,
+  },
+  description: {
+    label: 'Description',
+    percentWidth: 25,
+    isSortable: false,
+  },
+  objectLabel: {
+    label: 'Labels',
+    percentWidth: 20,
+    isSortable: false,
+  },
+  created: {
+    label: 'Original creation date',
+    percentWidth: 15,
+    isSortable: true,
+  },
+  modified: {
+    label: 'Modification date',
+    percentWidth: 15,
+    isSortable: true,
+  },
+};
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const NARRATIVES_FETCHED_COLUMNS = ['isSubNarrative'];
+
+// Attributes the list can be sorted on (NarrativesOrdering).
+const NARRATIVES_SORTABLE_COLUMNS = ['created', 'created_at', 'modified', 'name', 'narrative_types', 'objectLabel', 'objectMarking', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly NarrativesOrdering[];
+
 const Narratives: FunctionComponent = () => {
   const { t_i18n } = useFormatter();
+  const listColumns = useEntityListColumns('Narrative', NARRATIVES_LIST_COLUMNS, NARRATIVES_SORTABLE_COLUMNS, NARRATIVES_FETCHED_COLUMNS);
   const theme = useTheme<Theme>();
   const { setTitle } = useConnectedDocumentModifier();
   setTitle(t_i18n('Narratives | Techniques'));
@@ -121,34 +157,6 @@ const Narratives: FunctionComponent = () => {
   };
 
   const renderLines = () => {
-    const dataColumns = {
-      name: {
-        label: 'Name',
-        percentWidth: 25,
-        isSortable: true,
-      },
-      description: {
-        label: 'Description',
-        percentWidth: 25,
-        isSortable: false,
-      },
-      objectLabel: {
-        label: 'Labels',
-        percentWidth: 20,
-        isSortable: false,
-      },
-      created: {
-        label: 'Original creation date',
-        percentWidth: 15,
-        isSortable: true,
-      },
-      modified: {
-        label: 'Modification date',
-        percentWidth: 15,
-        isSortable: true,
-      },
-    };
-
     const preloadedPaginationProps = {
       linesQuery: narrativesLinesQuery,
       linesFragment: narrativesLinesFragment,
@@ -161,7 +169,9 @@ const Narratives: FunctionComponent = () => {
       <>
         {queryRef && (
           <DataTable
-            dataColumns={dataColumns}
+            dataColumns={listColumns.dataColumns}
+            availableColumns={listColumns.availableColumns}
+            columnsScopeLabel={t_i18n('Narratives')}
             storageKey={LOCAL_STORAGE_KEY}
             initialValues={initialValues}
             exportContext={{ entity_type: 'Narrative' }}

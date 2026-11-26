@@ -1,6 +1,10 @@
 import React from 'react';
 import { graphql } from 'react-relay';
-import { AttackPatternsLinesPaginationQuery, AttackPatternsLinesPaginationQuery$variables } from '@components/techniques/__generated__/AttackPatternsLinesPaginationQuery.graphql';
+import {
+  AttackPatternsLinesPaginationQuery,
+  AttackPatternsLinesPaginationQuery$variables,
+  AttackPatternsOrdering,
+} from '@components/techniques/__generated__/AttackPatternsLinesPaginationQuery.graphql';
 import { AttackPatternsLines_data$data } from '@components/techniques/__generated__/AttackPatternsLines_data.graphql';
 import AttackPatternCreation from './attack_patterns/AttackPatternCreation';
 import Security from '../../../utils/Security';
@@ -17,8 +21,15 @@ import { defaultRender } from '../../../components/dataGrid/dataTableUtils';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import { Box, Stack } from '@mui/material';
 import OpenAevRowMark from '../common/xtm/counterpart/openaev/OpenAevRowMark';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'attackPattern';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const ATTACK_PATTERNS_FETCHED_COLUMNS: string[] = [];
+
+// Attributes the list can be sorted on (AttackPatternsOrdering).
+const ATTACK_PATTERNS_SORTABLE_COLUMNS = ['created', 'created_at', 'modified', 'name', 'objectMarking', 'updated_at', 'x_mitre_id', 'x_opencti_workflow_id'] as const satisfies readonly AttackPatternsOrdering[];
 
 const attackPatternLineFragment = graphql`
   fragment AttackPatternsLine_node on AttackPattern {
@@ -125,7 +136,7 @@ const AttackPatterns = () => {
     filters: contextFilters,
   } as unknown as AttackPatternsLinesPaginationQuery$variables;
 
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     killChainPhase: {},
     x_mitre_id: {},
     name: {
@@ -144,6 +155,7 @@ const AttackPatterns = () => {
     created: {},
     modified: {},
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Attack-Pattern', defaultDataColumns, ATTACK_PATTERNS_SORTABLE_COLUMNS, ATTACK_PATTERNS_FETCHED_COLUMNS);
   const queryRef = useQueryLoading<AttackPatternsLinesPaginationQuery>(
     attackPatternsLinesQuery,
     queryPaginationOptions,
@@ -163,6 +175,8 @@ const AttackPatterns = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Attack patterns')}
           resolvePath={(data: AttackPatternsLines_data$data) => data.attackPatterns?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}

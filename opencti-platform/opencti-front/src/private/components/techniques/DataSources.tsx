@@ -1,7 +1,11 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
 import { DataSourcesLines_data$data } from '@components/techniques/__generated__/DataSourcesLines_data.graphql';
-import { DataSourcesLinesPaginationQuery, DataSourcesLinesPaginationQuery$variables } from '@components/techniques/__generated__/DataSourcesLinesPaginationQuery.graphql';
+import {
+  DataSourcesLinesPaginationQuery,
+  DataSourcesLinesPaginationQuery$variables,
+  DataSourcesOrdering,
+} from '@components/techniques/__generated__/DataSourcesLinesPaginationQuery.graphql';
 import { usePaginationLocalStorage } from '../../../utils/hooks/useLocalStorage';
 import Security from '../../../utils/Security';
 import { KNOWLEDGE_KNUPDATE } from '../../../utils/hooks/useGranted';
@@ -13,6 +17,7 @@ import Breadcrumbs from '../../../components/Breadcrumbs';
 import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 export const LOCAL_STORAGE_KEY_DATA_SOURCES = 'dataSources';
 
@@ -103,6 +108,12 @@ const dataSourcesLinesFragment = graphql`
   }
 `;
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const DATA_SOURCES_FETCHED_COLUMNS = ['collection_layers', 'confidence', 'description', 'x_mitre_platforms'];
+
+// Attributes the list can be sorted on (DataSourcesOrdering).
+const DATA_SOURCES_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'modified', 'name', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly DataSourcesOrdering[];
+
 const DataSources: FunctionComponent = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -130,12 +141,13 @@ const DataSources: FunctionComponent = () => {
     filters: contextFilters,
   } as unknown as DataSourcesLinesPaginationQuery$variables;
 
-  const dataColumns = {
+  const defaultDataColumns = {
     name: { percentWidth: 45 },
     objectLabel: { percentWidth: 25 },
     created: {},
     modified: {},
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Data-Source', defaultDataColumns, DATA_SOURCES_SORTABLE_COLUMNS, DATA_SOURCES_FETCHED_COLUMNS);
 
   const queryRef = useQueryLoading<DataSourcesLinesPaginationQuery>(
     dataSourcesLinesQuery,
@@ -156,6 +168,8 @@ const DataSources: FunctionComponent = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Data sources')}
           resolvePath={(data: DataSourcesLines_data$data) => data.dataSources?.edges?.map((e) => e?.node)}
           storageKey={LOCAL_STORAGE_KEY_DATA_SOURCES}
           initialValues={initialValues}

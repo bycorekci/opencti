@@ -1,6 +1,10 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
-import { DataComponentsLinesPaginationQuery, DataComponentsLinesPaginationQuery$variables } from '@components/techniques/__generated__/DataComponentsLinesPaginationQuery.graphql';
+import {
+  DataComponentsLinesPaginationQuery,
+  DataComponentsLinesPaginationQuery$variables,
+  DataComponentsOrdering,
+} from '@components/techniques/__generated__/DataComponentsLinesPaginationQuery.graphql';
 import { DataComponentsLines_data$data } from '@components/techniques/__generated__/DataComponentsLines_data.graphql';
 import Security from '../../../utils/Security';
 import { KNOWLEDGE_KNUPDATE } from '../../../utils/hooks/useGranted';
@@ -13,6 +17,7 @@ import Breadcrumbs from '../../../components/Breadcrumbs';
 import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY_DATA_COMPONENTS = 'dataComponents';
 
@@ -99,6 +104,12 @@ const dataComponentsLinesFragment = graphql`
   }
 `;
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const DATA_COMPONENTS_FETCHED_COLUMNS = ['confidence', 'description'];
+
+// Attributes the list can be sorted on (DataComponentsOrdering).
+const DATA_COMPONENTS_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'modified', 'name', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly DataComponentsOrdering[];
+
 const DataComponents: FunctionComponent = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -126,12 +137,13 @@ const DataComponents: FunctionComponent = () => {
     filters: contextFilters,
   } as unknown as DataComponentsLinesPaginationQuery$variables;
 
-  const dataColumns = {
+  const defaultDataColumns = {
     name: { percentWidth: 45 },
     objectLabel: { percentWidth: 25 },
     created: {},
     modified: {},
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Data-Component', defaultDataColumns, DATA_COMPONENTS_SORTABLE_COLUMNS, DATA_COMPONENTS_FETCHED_COLUMNS);
 
   const queryRef = useQueryLoading<DataComponentsLinesPaginationQuery>(
     dataComponentsLinesQuery,
@@ -152,6 +164,8 @@ const DataComponents: FunctionComponent = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Data components')}
           preloadedPaginationProps={preloadedPaginationOptions}
           initialValues={initialValues}
           storageKey={LOCAL_STORAGE_KEY_DATA_COMPONENTS}
