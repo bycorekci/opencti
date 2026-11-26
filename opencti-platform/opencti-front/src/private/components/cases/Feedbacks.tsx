@@ -1,6 +1,6 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
-import { FeedbacksLinesPaginationQuery, FeedbacksLinesPaginationQuery$variables } from '@components/cases/__generated__/FeedbacksLinesPaginationQuery.graphql';
+import { FeedbacksLinesPaginationQuery, FeedbacksLinesPaginationQuery$variables, FeedbacksOrdering } from '@components/cases/__generated__/FeedbacksLinesPaginationQuery.graphql';
 import { FeedbacksLines_data$data } from '@components/cases/__generated__/FeedbacksLines_data.graphql';
 import { usePaginationLocalStorage } from '../../../utils/hooks/useLocalStorage';
 import useQueryLoading from '../../../utils/hooks/useQueryLoading';
@@ -12,6 +12,7 @@ import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import { DataTableProps } from '../../../components/dataGrid/dataTableTypes';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 interface FeedbacksProps {
   inputValue?: string;
@@ -122,6 +123,12 @@ const feedbacksLinesFragment = graphql`
 
 export const LOCAL_STORAGE_KEY_FEEDBACK = 'feedbacks';
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const FEEDBACKS_FETCHED_COLUMNS = ['description'];
+
+// Attributes the list can be sorted on (FeedbacksOrdering).
+const FEEDBACKS_SORTABLE_COLUMNS = ['confidence', 'context', 'created', 'createdBy', 'created_at', 'creator', 'modified', 'name', 'objectMarking', 'rating', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly FeedbacksOrdering[];
+
 const Feedbacks: FunctionComponent<FeedbacksProps> = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -146,7 +153,7 @@ const Feedbacks: FunctionComponent<FeedbacksProps> = () => {
     filters,
   } = viewStorage;
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: {},
     rating: {},
     createdBy: {
@@ -164,6 +171,7 @@ const Feedbacks: FunctionComponent<FeedbacksProps> = () => {
       isSortable: isRuntimeSort,
     },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Feedback', defaultDataColumns, FEEDBACKS_SORTABLE_COLUMNS, FEEDBACKS_FETCHED_COLUMNS);
 
   const contextFilters = useBuildEntityTypeBasedFilterContext('Feedback', filters);
   const queryPaginationOptions = {
@@ -189,6 +197,8 @@ const Feedbacks: FunctionComponent<FeedbacksProps> = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Feedbacks')}
           resolvePath={(data: FeedbacksLines_data$data) => data.feedbacks?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY_FEEDBACK}
           initialValues={initialValues}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { graphql } from 'react-relay';
-import { TasksLinesPaginationQuery, TasksLinesPaginationQuery$variables } from './__generated__/TasksLinesPaginationQuery.graphql';
+import { TasksLinesPaginationQuery, TasksLinesPaginationQuery$variables, TasksOrdering } from './__generated__/TasksLinesPaginationQuery.graphql';
 import { TasksLines_data$data } from './__generated__/TasksLines_data.graphql';
 import { usePaginationLocalStorage } from '../../../utils/hooks/useLocalStorage';
 import useQueryLoading from '../../../utils/hooks/useQueryLoading';
@@ -13,6 +13,7 @@ import ItemDueDate from '../../../components/ItemDueDate';
 import { DataTableProps } from '../../../components/dataGrid/dataTableTypes';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import { TasksLine_node$data } from './__generated__/TasksLine_node.graphql';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const TaskFragment = graphql`
   fragment TasksLine_node on Task {
@@ -109,6 +110,12 @@ const tasksLinesFragment = graphql`
 
 export const LOCAL_STORAGE_KEY_TASKS = 'cases-casesTasks';
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const TASKS_FETCHED_COLUMNS = ['description'];
+
+// Attributes the list can be sorted on (TasksOrdering).
+const TASKS_SORTABLE_COLUMNS = ['confidence', 'context', 'created', 'createdBy', 'created_at', 'creator', 'description', 'due_date', 'modified', 'name', 'objectAssignee', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly TasksOrdering[];
+
 const Tasks = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -140,7 +147,7 @@ const Tasks = () => {
     queryPaginationOptions,
   );
 
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: { percentWidth: 35 },
     due_date: {
       label: 'Due Date',
@@ -154,6 +161,7 @@ const Tasks = () => {
     objectLabel: { percentWidth: 20 },
     x_opencti_workflow_id: { percentWidth: 10 },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Task', defaultDataColumns, TASKS_SORTABLE_COLUMNS, TASKS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: tasksLinesQuery,
@@ -169,6 +177,8 @@ const Tasks = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Tasks')}
           resolvePath={(data: TasksLines_data$data) => data.tasks?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY_TASKS}
           initialValues={initialValues}

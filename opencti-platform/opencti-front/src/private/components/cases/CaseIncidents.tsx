@@ -3,6 +3,7 @@ import { graphql } from 'react-relay';
 import {
   CaseIncidentsLinesCasesPaginationQuery,
   CaseIncidentsLinesCasesPaginationQuery$variables,
+  CaseIncidentsOrdering,
 } from '@components/cases/__generated__/CaseIncidentsLinesCasesPaginationQuery.graphql';
 import { CaseIncidentsLinesCases_data$data } from '@components/cases/__generated__/CaseIncidentsLinesCases_data.graphql';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
@@ -19,6 +20,7 @@ import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloade
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import { KNOWLEDGE_KNUPDATE, KNOWLEDGE_KNASKIMPORT, KNOWLEDGE_KNFORMINTAKE } from '../../../utils/hooks/useGranted';
 import Security from '../../../utils/Security';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 interface CaseIncidentsProps {
   inputValue?: string;
@@ -129,6 +131,12 @@ const caseIncidentsLinesFragment = graphql`
 
 export const LOCAL_STORAGE_KEY_CASE_INCIDENT = 'caseIncidents';
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const CASE_INCIDENTS_FETCHED_COLUMNS = ['description', 'rating', 'response_types'];
+
+// Attributes the list can be sorted on (CaseIncidentsOrdering).
+const CASE_INCIDENTS_SORTABLE_COLUMNS = ['confidence', 'context', 'created', 'createdBy', 'created_at', 'creator', 'modified', 'name', 'objectAssignee', 'objectMarking', 'priority', 'severity', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly CaseIncidentsOrdering[];
+
 const CaseIncidents: FunctionComponent<CaseIncidentsProps> = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -162,7 +170,7 @@ const CaseIncidents: FunctionComponent<CaseIncidentsProps> = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: { percentWidth: 20 },
     priority: {},
     severity: {},
@@ -182,6 +190,7 @@ const CaseIncidents: FunctionComponent<CaseIncidentsProps> = () => {
       isSortable: isRuntimeSort,
     },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Case-Incident', defaultDataColumns, CASE_INCIDENTS_SORTABLE_COLUMNS, CASE_INCIDENTS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: caseIncidentsLinesQuery,
@@ -197,6 +206,8 @@ const CaseIncidents: FunctionComponent<CaseIncidentsProps> = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Incident responses')}
           resolvePath={(data: CaseIncidentsLinesCases_data$data) => data.caseIncidents?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY_CASE_INCIDENT}
           initialValues={initialValues}

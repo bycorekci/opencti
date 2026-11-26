@@ -1,6 +1,10 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
-import { CaseRftsLinesCasesPaginationQuery, CaseRftsLinesCasesPaginationQuery$variables } from '@components/cases/__generated__/CaseRftsLinesCasesPaginationQuery.graphql';
+import {
+  CaseRftsLinesCasesPaginationQuery,
+  CaseRftsLinesCasesPaginationQuery$variables,
+  CaseRftsOrdering,
+} from '@components/cases/__generated__/CaseRftsLinesCasesPaginationQuery.graphql';
 import { CaseRftsLinesCases_data$data } from '@components/cases/__generated__/CaseRftsLinesCases_data.graphql';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
 import { usePaginationLocalStorage } from '../../../utils/hooks/useLocalStorage';
@@ -16,6 +20,7 @@ import { DataTableProps } from '../../../components/dataGrid/dataTableTypes';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import { KNOWLEDGE_KNUPDATE, KNOWLEDGE_KNASKIMPORT, KNOWLEDGE_KNFORMINTAKE } from '../../../utils/hooks/useGranted';
 import Security from '../../../utils/Security';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 interface CaseRftsProps {
   inputValue?: string;
@@ -125,6 +130,12 @@ const caseRftsLinesFragment = graphql`
 
 export const LOCAL_STORAGE_KEY = 'caseRfts';
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const CASE_RFTS_FETCHED_COLUMNS = ['description', 'takedown_types'];
+
+// Attributes the list can be sorted on (CaseRftsOrdering).
+const CASE_RFTS_SORTABLE_COLUMNS = ['confidence', 'context', 'created', 'createdBy', 'created_at', 'creator', 'modified', 'name', 'objectAssignee', 'objectMarking', 'priority', 'severity', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly CaseRftsOrdering[];
+
 const CaseRfts: FunctionComponent<CaseRftsProps> = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -158,7 +169,7 @@ const CaseRfts: FunctionComponent<CaseRftsProps> = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: {
       percentWidth: 21,
     },
@@ -185,6 +196,7 @@ const CaseRfts: FunctionComponent<CaseRftsProps> = () => {
       isSortable: isRuntimeSort,
     },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Case-Rft', defaultDataColumns, CASE_RFTS_SORTABLE_COLUMNS, CASE_RFTS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: caseRftsLinesQuery,
@@ -200,6 +212,8 @@ const CaseRfts: FunctionComponent<CaseRftsProps> = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Requests for takedown')}
           resolvePath={(data: CaseRftsLinesCases_data$data) => data.caseRfts?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}

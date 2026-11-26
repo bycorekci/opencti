@@ -1,6 +1,10 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
-import { CaseRfisLinesCasesPaginationQuery, CaseRfisLinesCasesPaginationQuery$variables } from '@components/cases/__generated__/CaseRfisLinesCasesPaginationQuery.graphql';
+import {
+  CaseRfisLinesCasesPaginationQuery,
+  CaseRfisLinesCasesPaginationQuery$variables,
+  CaseRfisOrdering,
+} from '@components/cases/__generated__/CaseRfisLinesCasesPaginationQuery.graphql';
 import { CaseRfisLinesCases_data$data } from '@components/cases/__generated__/CaseRfisLinesCases_data.graphql';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
 import { usePaginationLocalStorage } from '../../../utils/hooks/useLocalStorage';
@@ -15,6 +19,7 @@ import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloade
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import { KNOWLEDGE_KNUPDATE, KNOWLEDGE_KNASKIMPORT, KNOWLEDGE_KNFORMINTAKE } from '../../../utils/hooks/useGranted';
 import Security from '../../../utils/Security';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 interface CaseRfisProps {
   inputValue?: string;
@@ -124,6 +129,12 @@ const caseRfisLinesFragment = graphql`
 
 export const LOCAL_STORAGE_KEY = 'caseRfis';
 
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const CASE_RFIS_FETCHED_COLUMNS = ['description', 'information_types'];
+
+// Attributes the list can be sorted on (CaseRfisOrdering).
+const CASE_RFIS_SORTABLE_COLUMNS = ['confidence', 'created', 'createdBy', 'created_at', 'creator', 'modified', 'name', 'objectAssignee', 'objectMarking', 'priority', 'severity', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly CaseRfisOrdering[];
+
 const CaseRfis: FunctionComponent<CaseRfisProps> = () => {
   const { t_i18n } = useFormatter();
   const { setTitle } = useConnectedDocumentModifier();
@@ -156,7 +167,7 @@ const CaseRfis: FunctionComponent<CaseRfisProps> = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns = {
+  const defaultDataColumns = {
     name: {
       label: 'Name',
       percentWidth: 20,
@@ -178,6 +189,7 @@ const CaseRfis: FunctionComponent<CaseRfisProps> = () => {
       isSortable: isRuntimeSort,
     },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Case-Rfi', defaultDataColumns, CASE_RFIS_SORTABLE_COLUMNS, CASE_RFIS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: caseRfisLinesQuery,
@@ -193,6 +205,8 @@ const CaseRfis: FunctionComponent<CaseRfisProps> = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Requests for information')}
           resolvePath={(data: CaseRfisLinesCases_data$data) => data.caseRfis?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}
