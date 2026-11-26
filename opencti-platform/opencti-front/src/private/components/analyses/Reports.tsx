@@ -18,6 +18,9 @@ import Breadcrumbs from '../../../components/Breadcrumbs';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
+// Report attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const REPORTS_FETCHED_COLUMNS = ['description', 'report_types', 'created_at'];
+
 // Report attributes the list can be sorted on (ReportsOrdering).
 const REPORTS_SORTABLE_COLUMNS = ['name', 'created', 'modified', 'published', 'created_at', 'updated_at', 'createdBy', 'creator', 'objectMarking', 'report_types', 'x_opencti_workflow_id'];
 
@@ -207,7 +210,7 @@ const Reports: FunctionComponent = () => {
       percentWidth: 8,
     },
   };
-  const { dataColumns, availableColumns } = useEntityListColumns('Report', defaultDataColumns, REPORTS_SORTABLE_COLUMNS);
+  const { dataColumns, availableColumns } = useEntityListColumns('Report', defaultDataColumns, REPORTS_SORTABLE_COLUMNS, REPORTS_FETCHED_COLUMNS);
   return (
     <span data-testid="report-page">
       <Breadcrumbs elements={[{ label: t_i18n('Analyses') }, { label: t_i18n('Reports'), current: true }]} />

@@ -11,6 +11,8 @@ import { getMainRepresentative } from '../../../utils/defaultRepresentatives';
 import { SELECT_COLUMN_SIZE } from './DataTableHeader';
 import { useDataTableContext } from './DataTableContext';
 import { shouldOpenInNewTabMouseEvent } from 'src/utils/domEvent';
+import { useDataTableExtraColumnsContext } from '../extraColumns/DataTableExtraColumnsContext';
+import { getExtraColumnField } from '../extraColumns/extraColumnsConfig';
 
 const cellContainerStyle = (theme: Theme) => ({
   display: 'flex',
@@ -57,6 +59,7 @@ export const DataTableLinesDummy = ({ number = 10 }: { number?: number }) => (
 const DataTableCell = ({
   cell,
   data,
+  isPending = false,
 }: DataTableCellProps) => {
   const theme = useTheme<Theme>();
   const { useDataCellHelpers, tableWidthState: [tableWidth] } = useDataTableContext();
@@ -82,7 +85,9 @@ const DataTableCell = ({
       }}
     >
       <div style={cellStyle}>
-        {cell.render?.(data, helpers) ?? (<div>-</div>)}
+        {isPending
+          ? <Skeleton variant="text" width="60%" />
+          : cell.render?.(data, helpers) ?? (<div>-</div>)}
       </div>
     </div>
   );
@@ -124,7 +129,13 @@ const DataTableLine = ({
     formatter: { t_i18n },
   } = useDataTableContext();
 
-  const data = useLineData(row);
+  const lineData = useLineData(row);
+  // The columns the query of the list does not fetch, once loaded by the table.
+  const extraColumns = useDataTableExtraColumnsContext()[lineData.id];
+  const data = useMemo(
+    () => (extraColumns ? { ...lineData, ...extraColumns.values } : lineData),
+    [lineData, extraColumns],
+  );
 
   // Memoize link to avoid recomputations
   let link = useMemo(() => getComputeLink(data), [data]);
@@ -239,6 +250,7 @@ const DataTableLine = ({
             key={column.id}
             cell={column}
             data={data}
+            isPending={!!column.isFetchedOnDemand && !extraColumns?.fields.has(getExtraColumnField(column.id) ?? column.id)}
           />
         ))}
 

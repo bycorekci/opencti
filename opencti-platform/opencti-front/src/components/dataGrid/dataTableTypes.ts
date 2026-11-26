@@ -39,6 +39,8 @@ export interface DataTableColumn {
   lastX?: number;
   /** Kind of value, displayed next to the column name when managing columns (e.g. Date, References). */
   typeLabel?: string;
+  /** The query of the list does not fetch this column: the table loads it, only while it is displayed. */
+  isFetchedOnDemand?: boolean;
 }
 
 export type DataTableColumns = DataTableColumn[];
@@ -248,4 +250,6 @@ export interface DataTableLineProps {
 export interface DataTableCellProps {
   cell: DataTableColumn;
   data: any;
+  /** The column is loaded on demand and its value is not there yet. */
+  isPending?: boolean;
 }

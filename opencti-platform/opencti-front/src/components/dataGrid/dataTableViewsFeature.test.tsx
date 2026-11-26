@@ -33,6 +33,8 @@ describe('DATATABLE_VIEWS feature on the columns of the lists', () => {
       schema: {
         filterKeysSchema: new Map([['Report', new Map([
           ['objectAssignee', { filterKey: 'objectAssignee', type: 'id', multiple: true, label: 'Assignees' }],
+          ['description', { filterKey: 'description', type: 'string', multiple: false, label: 'Description' }],
+          ['x_opencti_aliases', { filterKey: 'x_opencti_aliases', type: 'string', multiple: true, label: 'Aliases' }],
           ['x_opencti_cf_score', { filterKey: 'x_opencti_cf_score', type: 'integer', multiple: false, label: 'Score' }],
         ])]]),
       },
@@ -46,6 +48,23 @@ describe('DATATABLE_VIEWS feature on the columns of the lists', () => {
       enableFeature(true);
       const { result } = renderHook(() => useEntityListColumns('Report', defaultColumns, ['name']));
       expect(Object.keys(result.current.availableColumns ?? {})).toEqual(['objectAssignee', 'x_opencti_cf_score']);
+    });
+
+    it('flags the columns the table has to load, not the ones the query of the list fetches', () => {
+      enableFeature(true);
+      const { result } = renderHook(() => useEntityListColumns('Report', defaultColumns, ['name'], ['description']));
+      const available = result.current.availableColumns ?? {};
+      expect(available.objectAssignee?.isFetchedOnDemand).toBe(true);
+      expect(available.x_opencti_cf_score?.isFetchedOnDemand).toBe(true);
+      expect(available.description?.isFetchedOnDemand).toBe(false);
+    });
+
+    it('does not offer an attribute nobody can provide, it would be an empty column', () => {
+      enableFeature(true);
+      // x_opencti_aliases has a renderer but is neither fetched by the list nor loadable by the table; description is not fetched here.
+      const { result } = renderHook(() => useEntityListColumns('Report', defaultColumns, ['name']));
+      expect(Object.keys(result.current.availableColumns ?? {})).not.toContain('x_opencti_aliases');
+      expect(Object.keys(result.current.availableColumns ?? {})).not.toContain('description');
     });
 
     it('only keeps the default columns of the list when the feature is disabled', () => {

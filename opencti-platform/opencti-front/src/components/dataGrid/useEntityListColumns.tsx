@@ -4,6 +4,7 @@ import { getCustomFieldRawValueByFieldName, isCustomFieldAttribute } from '../..
 import { defaultColumnsMap, defaultRender } from './dataTableUtils';
 import type { DataTableColumn, DataTableProps } from './dataTableTypes';
 import useDataTableViewsEnabled from './useDataTableViewsEnabled';
+import { isExtraColumnSupported } from './extraColumns/extraColumnsConfig';
 
 // Attributes of the data model whose column in the lists has another id.
 const ATTRIBUTE_TO_COLUMN: Record<string, string> = {
@@ -45,6 +46,7 @@ const getTypeLabel = (attribute: string, definition?: FilterDefinition) => {
 // A custom field is rendered from the custom field values of the entity, in the formats of the platform.
 const buildCustomFieldColumn = (attribute: string, definition: FilterDefinition): Partial<DataTableColumn> => ({
   id: attribute,
+  isFetchedOnDemand: true,
   label: definition.label,
   percentWidth: 12,
   isSortable: false,
@@ -60,12 +62,15 @@ const buildCustomFieldColumn = (attribute: string, definition: FilterDefinition)
 /**
  * Columns of the list of an entity type, from its data model: the default ones of the list,
  * and every attribute of the type that can be added (including custom fields).
- * An attribute is offered when the list knows how to render it; it is sortable only if the list can sort on it.
+ * An attribute is offered when the list knows how to render it and has its value: either its own query already
+ * fetches it (`fetchedColumnIds`), or the table can load it for the rows displayed (extra columns, custom fields).
+ * It is sortable only if the list can sort on it.
  */
 const useEntityListColumns = (
   entityType: string,
   dataColumns: DataTableProps['dataColumns'],
   sortableColumnIds: readonly string[],
+  fetchedColumnIds: readonly string[] = [],
 ) => {
   const { schema: { filterKeysSchema } } = useAuth();
   const isViewsFeatureEnabled = useDataTableViewsEnabled();
@@ -92,12 +97,16 @@ const useEntityListColumns = (
         availableColumns[id] = buildCustomFieldColumn(attribute, definition);
         return;
       }
+      // Without its value a column would be empty.
+      const isFetchedByList = fetchedColumnIds.includes(id);
+      if (!isFetchedByList && !isExtraColumnSupported(id)) return;
       const registeredColumn = defaultColumnsMap.get(id);
       if (!registeredColumn?.render) return;
       availableColumns[id] = {
         label: registeredColumn.label,
         typeLabel: getTypeLabel(attribute, definition),
         isSortable: !!registeredColumn.isSortable && sortableColumnIds.includes(id),
+        isFetchedOnDemand: !isFetchedByList,
       };
     });
     return { dataColumns: typedDataColumns, availableColumns };
