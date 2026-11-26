@@ -1,6 +1,10 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
-import { GroupingsLinesPaginationQuery, GroupingsLinesPaginationQuery$variables } from '@components/analyses/__generated__/GroupingsLinesPaginationQuery.graphql';
+import {
+  GroupingsLinesPaginationQuery,
+  GroupingsLinesPaginationQuery$variables,
+  GroupingsOrdering,
+} from '@components/analyses/__generated__/GroupingsLinesPaginationQuery.graphql';
 import { GroupingsLines_data$data } from '@components/analyses/__generated__/GroupingsLines_data.graphql';
 import StixCoreObjectForms from '@components/common/stix_core_objects/StixCoreObjectForms';
 import GroupingCreation from './groupings/GroupingCreation';
@@ -16,8 +20,15 @@ import DataTable from '../../../components/dataGrid/DataTable';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import { KNOWLEDGE_KNUPDATE, KNOWLEDGE_KNASKIMPORT, KNOWLEDGE_KNFORMINTAKE } from '../../../utils/hooks/useGranted';
 import Security from '../../../utils/Security';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'groupings';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const GROUPINGS_FETCHED_COLUMNS = ['description'];
+
+// Attributes the list can be sorted on (GroupingsOrdering).
+const GROUPINGS_SORTABLE_COLUMNS = ['context', 'created', 'createdBy', 'created_at', 'creator', 'modified', 'name', 'objectMarking', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly GroupingsOrdering[];
 
 interface GroupingsProps {
   match: { params: { groupingContext: string } };
@@ -181,7 +192,7 @@ const Groupings: FunctionComponent<GroupingsProps> = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: { percentWidth: 25 },
     context: {},
     createdBy: { isSortable: isRuntimeSort },
@@ -191,6 +202,7 @@ const Groupings: FunctionComponent<GroupingsProps> = () => {
     x_opencti_workflow_id: {},
     objectMarking: { isSortable: isRuntimeSort },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Grouping', defaultDataColumns, GROUPINGS_SORTABLE_COLUMNS, GROUPINGS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: groupingsLinesQuery,
@@ -206,6 +218,8 @@ const Groupings: FunctionComponent<GroupingsProps> = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Groupings')}
           resolvePath={(data: GroupingsLines_data$data) => data.groupings?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}

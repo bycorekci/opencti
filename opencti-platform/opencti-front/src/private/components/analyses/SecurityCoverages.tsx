@@ -1,6 +1,10 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
-import type { SecurityCoveragesLinesPaginationQuery, SecurityCoveragesLinesPaginationQuery$variables } from './__generated__/SecurityCoveragesLinesPaginationQuery.graphql';
+import type {
+  SecurityCoveragesLinesPaginationQuery,
+  SecurityCoveragesLinesPaginationQuery$variables,
+  SecurityCoverageOrdering,
+} from './__generated__/SecurityCoveragesLinesPaginationQuery.graphql';
 import type { SecurityCoveragesLines_data$data } from './__generated__/SecurityCoveragesLines_data.graphql';
 import { usePaginationLocalStorage } from '../../../utils/hooks/useLocalStorage';
 import Security from '../../../utils/Security';
@@ -16,8 +20,15 @@ import { DataTableProps } from '../../../components/dataGrid/dataTableTypes';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import useAuth from '../../../utils/hooks/useAuth';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'securityCoverages';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const SECURITY_COVERAGES_FETCHED_COLUMNS = ['auto_enrichment_disable', 'coverage_valid_from', 'coverage_valid_to', 'created', 'description', 'modified'];
+
+// Attributes the list can be sorted on (SecurityCoverageOrdering).
+const SECURITY_COVERAGES_SORTABLE_COLUMNS = ['confidence', 'coverage_last_result', 'created', 'created_at', 'creator', 'modified', 'name', 'objectMarking', 'updated_at'] as const satisfies readonly SecurityCoverageOrdering[];
 
 const securityCoverageFragment = graphql`
   fragment SecurityCoveragesLine_node on SecurityCoverage {
@@ -170,7 +181,7 @@ const SecurityCoverages: FunctionComponent = () => {
   } as UsePreloadedPaginationFragment<SecurityCoveragesLinesPaginationQuery>;
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: {
       percentWidth: 35,
       isSortable: true,
@@ -190,6 +201,7 @@ const SecurityCoverages: FunctionComponent = () => {
       percentWidth: 8,
     },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Security-Coverage', defaultDataColumns, SECURITY_COVERAGES_SORTABLE_COLUMNS, SECURITY_COVERAGES_FETCHED_COLUMNS);
 
   return (
     <ExportContextProvider>
@@ -198,6 +210,8 @@ const SecurityCoverages: FunctionComponent = () => {
         <div data-testid="security-coverages-page">
           <DataTable
             dataColumns={dataColumns}
+            availableColumns={availableColumns}
+            columnsScopeLabel={t_i18n('Security coverages')}
             resolvePath={(data: SecurityCoveragesLines_data$data) => data.securityCoverages?.edges?.map((n) => n.node)}
             storageKey={LOCAL_STORAGE_KEY}
             initialValues={initialValues}

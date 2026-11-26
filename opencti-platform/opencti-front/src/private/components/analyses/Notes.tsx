@@ -1,7 +1,7 @@
 import React, { FunctionComponent } from 'react';
 import { graphql } from 'react-relay';
 import { NotesLines_data$data } from '@components/analyses/__generated__/NotesLines_data.graphql';
-import { NotesLinesPaginationQuery, NotesLinesPaginationQuery$variables } from '@components/analyses/__generated__/NotesLinesPaginationQuery.graphql';
+import { NotesLinesPaginationQuery, NotesLinesPaginationQuery$variables, NotesOrdering } from '@components/analyses/__generated__/NotesLinesPaginationQuery.graphql';
 import Security from '../../../utils/Security';
 import { KNOWLEDGE_KNPARTICIPATE, KNOWLEDGE_KNUPDATE } from '../../../utils/hooks/useGranted';
 import useAuth from '../../../utils/hooks/useAuth';
@@ -15,8 +15,15 @@ import DataTable from '../../../components/dataGrid/DataTable';
 import { DataTableProps } from '../../../components/dataGrid/dataTableTypes';
 import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloadedPaginationFragment';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'notes';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const NOTES_FETCHED_COLUMNS = ['confidence', 'content', 'likelihood'];
+
+// Attributes the list can be sorted on (NotesOrdering).
+const NOTES_SORTABLE_COLUMNS = ['attribute_abstract', 'created', 'createdBy', 'created_at', 'creator', 'modified', 'note_types', 'objectMarking', 'updated_at', 'x_opencti_workflow_id'] as const satisfies readonly NotesOrdering[];
 
 const notesLineFragment = graphql`
   fragment NotesLine_node on Note {
@@ -181,7 +188,7 @@ const Notes: FunctionComponent = () => {
   );
 
   const isRuntimeSort = isRuntimeFieldEnable() ?? false;
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     attribute_abstract: {},
     note_types: {},
     createdBy: { isSortable: isRuntimeSort },
@@ -191,6 +198,7 @@ const Notes: FunctionComponent = () => {
     x_opencti_workflow_id: {},
     objectMarking: { isSortable: isRuntimeSort },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('Note', defaultDataColumns, NOTES_SORTABLE_COLUMNS, NOTES_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: notesLinesQuery,
@@ -206,6 +214,8 @@ const Notes: FunctionComponent = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Notes')}
           resolvePath={(data: NotesLines_data$data) => data.notes?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}
