@@ -1,6 +1,10 @@
 import React from 'react';
 import { graphql } from 'react-relay';
-import { SecurityPlatformsPaginationQuery, SecurityPlatformsPaginationQuery$variables } from '@components/entities/__generated__/SecurityPlatformsPaginationQuery.graphql';
+import {
+  SecurityPlatformsPaginationQuery,
+  SecurityPlatformsPaginationQuery$variables,
+  SecurityPlatformOrdering,
+} from '@components/entities/__generated__/SecurityPlatformsPaginationQuery.graphql';
 import { securityPlatformFragment } from '@components/entities/securityPlatforms/SecurityPlatform';
 import { SecurityPlatformsLines_data$data } from '@components/entities/__generated__/SecurityPlatformsLines_data.graphql';
 import SecurityPlatformCreation from '@components/entities/securityPlatforms/SecurityPlatformCreation';
@@ -13,8 +17,15 @@ import { UsePreloadedPaginationFragment } from '../../../utils/hooks/usePreloade
 import DataTable from '../../../components/dataGrid/DataTable';
 import useConnectedDocumentModifier from '../../../utils/hooks/useConnectedDocumentModifier';
 import { DataTableProps } from '../../../components/dataGrid/dataTableTypes';
+import useEntityListColumns from '../../../components/dataGrid/useEntityListColumns';
 
 const LOCAL_STORAGE_KEY = 'securityPlatform';
+
+// Attributes its line fragment fetches that are not default columns: they are displayed without another request.
+const SECURITY_PLATFORMS_FETCHED_COLUMNS = ['confidence', 'created', 'creator', 'revoked', 'spec_version', 'updated_at', 'x_opencti_aliases', 'x_opencti_reliability', 'x_opencti_stix_ids'];
+
+// Attributes the list can be sorted on (SecurityPlatformOrdering).
+const SECURITY_PLATFORMS_SORTABLE_COLUMNS = ['confidence', 'created', 'created_at', 'modified', 'name', 'security_platform_type', 'updated_at'] as const satisfies readonly SecurityPlatformOrdering[];
 
 export const securityPlatformsQuery = graphql`
   query SecurityPlatformsPaginationQuery(
@@ -100,7 +111,7 @@ const SecurityPlatforms = () => {
     securityPlatformsQuery,
     queryPaginationOptions,
   );
-  const dataColumns: DataTableProps['dataColumns'] = {
+  const defaultDataColumns: DataTableProps['dataColumns'] = {
     name: {
       percentWidth: 20,
     },
@@ -117,6 +128,7 @@ const SecurityPlatforms = () => {
       percentWidth: 20,
     },
   };
+  const { dataColumns, availableColumns } = useEntityListColumns('SecurityPlatform', defaultDataColumns, SECURITY_PLATFORMS_SORTABLE_COLUMNS, SECURITY_PLATFORMS_FETCHED_COLUMNS);
 
   const preloadedPaginationProps = {
     linesQuery: securityPlatformsQuery,
@@ -132,6 +144,8 @@ const SecurityPlatforms = () => {
       {queryRef && (
         <DataTable
           dataColumns={dataColumns}
+          availableColumns={availableColumns}
+          columnsScopeLabel={t_i18n('Security platforms')}
           resolvePath={(data: SecurityPlatformsLines_data$data) => data.securityPlatforms?.edges?.map((n) => n?.node)}
           storageKey={LOCAL_STORAGE_KEY}
           initialValues={initialValues}
